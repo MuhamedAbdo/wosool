@@ -97,6 +97,7 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
   Widget _buildCarReportTab() {
     double totalAttendance = 0;
     double totalMoney = 0;
+    Map<String, double> driverTotals = {};
 
     List<DataRow> rows = widget.records.map((r) {
       double att = r.workersStatus.values.fold(0.0, (sum, v) => sum + v);
@@ -107,6 +108,8 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
 
       String dName = r.driverName.trim();
       if (dName.isEmpty) dName = "غير محدد";
+
+      driverTotals[dName] = (driverTotals[dName] ?? 0.0) + money;
 
       return DataRow(cells: [
         DataCell(Text(intl.DateFormat('MM/dd').format(r.date))),
@@ -147,16 +150,51 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
         Container(
           padding: const EdgeInsets.all(16),
           color: Theme.of(context).cardColor,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("إجمالي الحضور: ${totalAttendance.toStringAsFixed(1)}",
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              Text("إجمالي المبلغ: ${totalMoney.toStringAsFixed(1)} ج.م",
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: Colors.blueAccent)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text("إجمالي الحضور: ${totalAttendance.toStringAsFixed(1)}",
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  Text("إجمالي المبلغ: ${totalMoney.toStringAsFixed(1)} ج.م",
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: Colors.blueAccent)),
+                ],
+              ),
+              if (driverTotals.isNotEmpty) ...[
+                const Divider(height: 20, thickness: 1),
+                const Text("تفصيل حصص السائقين المستحقة:",
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: Colors.blueAccent)),
+                const SizedBox(height: 8),
+                ...driverTotals.entries.map((entry) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          entry.key,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
+                        Text(
+                          "${entry.value.toStringAsFixed(1)} ج.م",
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              color: Colors.green),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
             ],
           ),
         ),
