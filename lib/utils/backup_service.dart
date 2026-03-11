@@ -16,8 +16,8 @@ class BackupService {
       final settingsBox = await Hive.openBox('settings');
       final attendanceBox = await Hive.openBox<DailyRecord>('attendance');
 
-      print('Settings box has ${settingsBox.length} items');
-      print('Attendance box has ${attendanceBox.length} items');
+      debugPrint('Settings box has ${settingsBox.length} items');
+      debugPrint('Attendance box has ${attendanceBox.length} items');
 
       if (settingsBox.isEmpty && attendanceBox.isEmpty) {
         await _reopenHive();
@@ -105,7 +105,7 @@ class BackupService {
       if (zipData == null) return null;
       return Uint8List.fromList(zipData);
     } catch (e) {
-      print('Error in direct backup: $e');
+      debugPrint('Error in direct backup: $e');
       return null;
     }
   }
@@ -216,24 +216,24 @@ class BackupService {
       if (await File(tempZipPath).exists()) await File(tempZipPath).delete();
 
       // Debug: Print the app directory path
-      print('App directory path: ${appDir.path}');
+      debugPrint('App directory path: ${appDir.path}');
 
       // Check if directory exists and has content
       final dir = Directory(appDir.path);
       if (!await dir.exists()) {
-        print('App directory does not exist!');
+        debugPrint('App directory does not exist!');
         return null;
       }
 
       // List all files in the directory for debugging
       try {
         final files = await dir.list(recursive: true).toList();
-        print('Found ${files.length} files in app directory:');
+        debugPrint('Found ${files.length} files in app directory:');
         for (final file in files) {
-          print('  - ${file.path}');
+          debugPrint('  - ${file.path}');
         }
       } catch (e) {
-        print('Error listing files: $e');
+        debugPrint('Error listing files: $e');
       }
 
       // تمرير مسار مجلد التطبيق بالكامل ليشمل القواعد والصور
@@ -241,14 +241,14 @@ class BackupService {
 
       final resultFile = File(tempZipPath);
       final fileSize = await resultFile.length();
-      print('Backup file size: $fileSize bytes');
+      debugPrint('Backup file size: $fileSize bytes');
 
       if (await resultFile.exists() && fileSize > 0) {
         return tempZipPath;
       }
       return null;
     } catch (e) {
-      print('Error in _createLocalBackupFile: $e');
+      debugPrint('Error in _createLocalBackupFile: $e');
       return null;
     }
   }
@@ -283,11 +283,11 @@ class BackupService {
             }
           }
         }
-        print('Added $filesAdded files to backup');
+        debugPrint('Added $filesAdded files to backup');
       }
       encoder.close(); // إغلاق الـ encoder ضروري جداً لسلامة ملف الـ Zip
     } catch (e) {
-      print('Error in _createBackupInternal: $e');
+      debugPrint('Error in _createBackupInternal: $e');
     }
   }
 }

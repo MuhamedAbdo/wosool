@@ -21,13 +21,14 @@ class DailyRecordAdapter extends TypeAdapter<DailyRecord> {
       workersStatus: (fields[1] as Map).cast<String, double>(),
       priceAtTime: fields[2] as double,
       driverName: fields[3] as String,
+      dailyNote: fields[4] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, DailyRecord obj) {
     writer
-      ..writeByte(4)
+      ..writeByte(5)
       ..writeByte(0)
       ..write(obj.date)
       ..writeByte(1)
@@ -35,7 +36,9 @@ class DailyRecordAdapter extends TypeAdapter<DailyRecord> {
       ..writeByte(2)
       ..write(obj.priceAtTime)
       ..writeByte(3)
-      ..write(obj.driverName);
+      ..write(obj.driverName)
+      ..writeByte(4)
+      ..write(obj.dailyNote);
   }
 
   @override

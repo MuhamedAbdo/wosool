@@ -34,8 +34,9 @@ class _EditRecordScreenState extends State<EditRecordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    bool isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       // --- استخدام الـ AppBar المخصص الجديد ---
       appBar: CustomWosoolAppBar(
         title: "تعديل الحضور",
@@ -78,10 +79,10 @@ class _EditRecordScreenState extends State<EditRecordScreen> {
             margin: const EdgeInsets.all(16),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFF4A80F0).withOpacity(0.1),
+              color: const Color(0xFF4A80F0).withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(15),
               border: Border.all(
-                color: const Color(0xFF4A80F0).withOpacity(0.2),
+                color: const Color(0xFF4A80F0).withValues(alpha: 0.2),
               ),
             ),
             child: Column(
@@ -97,10 +98,10 @@ class _EditRecordScreenState extends State<EditRecordScreen> {
                     const SizedBox(width: 10),
                     Text(
                       "سجل يوم: ${record.date.year}-${record.date.month}-${record.date.day}",
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
-                        color: Color(0xFF2D3142),
+                        color: isDark ? Colors.white : const Color(0xFF2D3142),
                       ),
                     ),
                   ],
@@ -110,9 +111,9 @@ class _EditRecordScreenState extends State<EditRecordScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.orange.shade50,
+                    color: isDark ? Colors.orange.shade900.withValues(alpha: 0.3) : Colors.orange.shade50,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.orange.shade200),
+                    border: Border.all(color: isDark ? Colors.orange.shade700 : Colors.orange.shade200),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -125,10 +126,10 @@ class _EditRecordScreenState extends State<EditRecordScreen> {
                       const SizedBox(width: 6),
                       Text(
                         "السائق: ${record.driverName}",
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
-                          color: Color(0xFF2D3142),
+                          color: isDark ? Colors.white : const Color(0xFF2D3142),
                         ),
                       ),
                     ],
@@ -155,15 +156,16 @@ class _EditRecordScreenState extends State<EditRecordScreen> {
   Widget _buildEditWorkerCard(String name) {
     bool am = editableStatus[name]!["am"]!;
     bool pm = editableStatus[name]!["pm"]!;
+    bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10),
         ],
       ),
       child: Row(
@@ -171,10 +173,10 @@ class _EditRecordScreenState extends State<EditRecordScreen> {
           Expanded(
             child: Text(
               name,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
-                color: Color(0xFF2D3142),
+                color: isDark ? Colors.white : const Color(0xFF2D3142),
               ),
             ),
           ),
@@ -205,6 +207,7 @@ class _EditRecordScreenState extends State<EditRecordScreen> {
     required Color color,
     required VoidCallback onTap,
   }) {
+    bool isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -212,7 +215,7 @@ class _EditRecordScreenState extends State<EditRecordScreen> {
         duration: const Duration(milliseconds: 250),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? color : Colors.grey.shade100,
+          color: isSelected ? color : (isDark ? Colors.grey.shade800 : Colors.grey.shade100),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(

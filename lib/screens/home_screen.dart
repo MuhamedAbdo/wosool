@@ -25,6 +25,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<String> temporaryWorkers = [];
   DateTime selectedDate = DateTime.now();
   String temporaryDriver = "";
+  double? temporaryPrice;
+  String? temporaryNote;
   bool isDateLocked = false;
 
   @override
@@ -42,7 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
       });
       _checkDateLock();
     } catch (e) {
-      print('Error opening boxes: $e');
+      debugPrint('Error opening boxes: $e');
       setState(() {
         _isBoxesInitialized = false;
       });
@@ -68,6 +70,8 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         isDateLocked = true;
         temporaryDriver = existingRecord!.driverName;
+        temporaryPrice = existingRecord.priceAtTime;
+        temporaryNote = existingRecord.dailyNote;
 
         currentAttendance.clear();
         temporaryWorkers.clear();
@@ -91,6 +95,8 @@ class _HomeScreenState extends State<HomeScreen> {
         currentAttendance.clear();
         temporaryWorkers.clear();
         temporaryDriver = "";
+        temporaryPrice = null;
+        temporaryNote = null;
       });
     }
   }
@@ -129,6 +135,83 @@ class _HomeScreenState extends State<HomeScreen> {
               }
             },
             child: const Text("إضافة"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _addTemporaryNote() {
+    TextEditingController noteCtrl = TextEditingController(text: temporaryNote ?? "");
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text("ملاحظة اليوم", textAlign: TextAlign.center),
+        content: TextField(
+          controller: noteCtrl,
+          textAlign: TextAlign.right,
+          maxLines: 3,
+          enabled: !isDateLocked,
+          decoration: const InputDecoration(
+            hintText: "أضف ملاحظة (اختياري)",
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(isDateLocked ? "إغلاق" : "إلغاء"),
+          ),
+          if (!isDateLocked)
+            ElevatedButton(
+              onPressed: () {
+                setState(() {
+                  temporaryNote = noteCtrl.text.trim().isNotEmpty ? noteCtrl.text.trim() : null;
+                });
+                Navigator.pop(context);
+              },
+              child: const Text("حفظ"),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _addTemporaryPrice() {
+    if (isDateLocked) return;
+    TextEditingController priceCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text("تعديل تكلفة الرحلة اليوم", textAlign: TextAlign.center),
+        content: TextField(
+          controller: priceCtrl,
+          textAlign: TextAlign.right,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            hintText: "التكلفة الجديدة",
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("إلغاء"),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (priceCtrl.text.isNotEmpty) {
+                setState(() {
+                  temporaryPrice = double.tryParse(priceCtrl.text);
+                });
+                Navigator.pop(context);
+              }
+            },
+            child: const Text("تحديد"),
           ),
         ],
       ),
@@ -193,6 +276,14 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           actions: [
             IconButton(
+              icon: Icon(
+                temporaryNote != null ? Icons.edit_note : Icons.note_add_outlined,
+                color: temporaryNote != null ? Colors.amberAccent : Colors.white,
+                size: 28,
+              ),
+              onPressed: _addTemporaryNote,
+            ),
+            IconButton(
               icon: const Icon(Icons.settings_outlined,
                   color: Colors.white, size: 28),
               onPressed: () async {
@@ -220,7 +311,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ? currentAttendance.keys.toList()
         : [...permanentWorkers, ...temporaryWorkers];
 
-    double price = settingsBox.get('tripPrice', defaultValue: 65.0);
+    double defaultPrice = settingsBox.get('tripPrice', defaultValue: 65.0);
+    double price = temporaryPrice ?? defaultPrice;
 
     double effectiveWorkerCount = 0;
     currentAttendance.forEach((name, status) {
@@ -236,7 +328,7 @@ class _HomeScreenState extends State<HomeScreen> {
         titleWidget: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.2),
+            color: Colors.white.withValues(alpha: 0.2),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
@@ -260,6 +352,14 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
+            icon: Icon(
+              temporaryNote != null ? Icons.edit_note : Icons.note_add_outlined,
+              color: temporaryNote != null ? Colors.amberAccent : Colors.white,
+              size: 28,
+            ),
+            onPressed: _addTemporaryNote,
+          ),
+          IconButton(
             icon: const Icon(Icons.settings_outlined,
                 color: Colors.white, size: 28),
             onPressed: () async {
@@ -279,6 +379,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           _buildDateSelector(),
           _buildDriverSection(currentDriver),
+          _buildPriceSection(price),
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.only(bottom: 20),
@@ -329,7 +430,7 @@ class _HomeScreenState extends State<HomeScreen> {
             color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(15),
             boxShadow: [
-              BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)
+              BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)
             ],
           ),
           child: Row(
@@ -354,6 +455,48 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildPriceSection(double currentPrice) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(15),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)
+          ],
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.attach_money, color: Color(0xFF4A80F0), size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                "تكلفة الرحلة اليوم: ${currentPrice.toStringAsFixed(1)} جنيه",
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+            ),
+            if (!isDateLocked)
+              IconButton(
+                icon: Icon(
+                  temporaryPrice == null ? Icons.edit : Icons.clear,
+                  color: temporaryPrice == null
+                      ? const Color(0xFF4A80F0)
+                      : Colors.red,
+                  size: 20,
+                ),
+                onPressed: temporaryPrice == null
+                    ? _addTemporaryPrice
+                    : () => setState(() => temporaryPrice = null),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildDriverSection(String currentDriver) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -363,7 +506,7 @@ class _HomeScreenState extends State<HomeScreen> {
           color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(15),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)
+            BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)
           ],
         ),
         child: Row(
@@ -409,7 +552,7 @@ class _HomeScreenState extends State<HomeScreen> {
           color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10)
+            BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10)
           ],
         ),
         child: Row(
@@ -450,7 +593,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? color : Colors.grey.withOpacity(0.1),
+          color: isSelected ? color : Colors.grey.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -502,16 +645,22 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.symmetric(vertical: 15),
               width: double.infinity,
               decoration: BoxDecoration(
-                  color: Colors.grey.shade200,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.grey.shade800
+                      : Colors.grey.shade200,
                   borderRadius: BorderRadius.circular(18)),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.check_circle, color: Colors.green.shade700),
+                  Icon(Icons.check_circle, color: Colors.green.shade500),
                   const SizedBox(width: 8),
-                  const Text("السجل محفوظ ومقفل",
-                      style:
-                          TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  Text("السجل محفوظ ومقفل",
+                      style: TextStyle(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white
+                              : Colors.black87,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16)),
                 ],
               ),
             )
@@ -551,8 +700,9 @@ class _HomeScreenState extends State<HomeScreen> {
     attendanceBox.add(DailyRecord(
       date: selectedDate,
       workersStatus: finalData,
-      priceAtTime: settingsBox.get('tripPrice', defaultValue: 65.0),
+      priceAtTime: temporaryPrice ?? settingsBox.get('tripPrice', defaultValue: 65.0),
       driverName: driverForToday,
+      dailyNote: temporaryNote,
     ));
 
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

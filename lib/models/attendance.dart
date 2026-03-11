@@ -16,11 +16,15 @@ class DailyRecord extends HiveObject {
   @HiveField(3)
   final String driverName; // اسم السائق لهذا اليوم
 
+  @HiveField(4)
+  final String? dailyNote; // ملاحظة اختيارية لليوم
+
   DailyRecord({
     required this.date,
     required this.workersStatus,
     required this.priceAtTime,
     required this.driverName,
+    this.dailyNote,
   });
 
   Map<String, dynamic> toJson() {
@@ -29,6 +33,7 @@ class DailyRecord extends HiveObject {
       'workersStatus': workersStatus,
       'priceAtTime': priceAtTime,
       'driverName': driverName,
+      'dailyNote': dailyNote,
     };
   }
 
@@ -38,6 +43,7 @@ class DailyRecord extends HiveObject {
       workersStatus: Map<String, double>.from(json['workersStatus']),
       priceAtTime: json['priceAtTime'].toDouble(),
       driverName: json['driverName'],
+      dailyNote: json['dailyNote'],
     );
   }
 }

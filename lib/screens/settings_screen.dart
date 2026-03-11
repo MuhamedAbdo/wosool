@@ -45,7 +45,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _tempDriverCtrl.text = themeProvider.tempDriver;
       });
     } catch (e) {
-      print('Error opening settings box: $e');
+      debugPrint('Error opening settings box: $e');
       setState(() {
         _isBoxInitialized = false;
       });
@@ -133,6 +133,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: () async {
                       // استدعاء الخدمة المحدثة للنسخ
                       final res = await BackupService.createBackup();
+                      if (!context.mounted) return;
                       if (res != null) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                           content: Text(res),
@@ -151,6 +152,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     leading: const Icon(Icons.restore, color: Colors.orange),
                     onTap: () async {
                       bool success = await BackupService.restoreBackup();
+                      if (!context.mounted) return;
                       if (success) {
                         _showRestartDialog();
                       } else {
@@ -298,7 +300,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 setState(() {});
                               }
                             } catch (e) {
-                              print('Error adding worker: $e');
+                              debugPrint('Error adding worker: $e');
                             }
                           }
                         },
@@ -343,7 +345,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                             try {
                                               box.put('workers', workers);
                                             } catch (e) {
-                                              print(
+                                              debugPrint(
                                                   'Error removing worker: $e');
                                             }
                                           }
@@ -354,7 +356,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           );
                         } catch (e) {
-                          print('Error building worker list: $e');
+                          debugPrint('Error building worker list: $e');
                           return const SizedBox();
                         }
                       },
@@ -410,7 +412,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // العودة للرئيسية مع تنظيف الـ Stack لمنع ظهور شاشة بيضاء أو الرجوع للـ Splash
       Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
     } catch (e) {
-      print('Error saving settings: $e');
+      debugPrint('Error saving settings: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("❌ حدث خطأ أثناء الحفظ"),
@@ -452,7 +454,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(15),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)
+          BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)
         ],
       ),
       padding: const EdgeInsets.all(16),
