@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart' as intl;
 import '../widgets/custom_app_bar.dart';
 import '../providers/theme_provider.dart';
 import '../utils/backup_service.dart';
@@ -115,11 +116,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        child: Column(
-          children: [
-            // --- قسم تأمين البيانات (النسخ والاحتياطي) ---
+      body: TweenAnimationBuilder<double>(
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeOutCubic,
+        tween: Tween<double>(begin: 0.0, end: 1.0),
+        builder: (context, value, child) {
+          return Opacity(
+            opacity: value,
+            child: Transform.translate(
+              offset: Offset(0, 20 * (1 - value)),
+              child: child,
+            ),
+          );
+        },
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          child: Column(
+            children: [
+              // --- قسم تأمين البيانات (النسخ والاحتياطي) ---
             _buildSectionCard(
               title: "تأمين البيانات",
               icon: Icons.security,
@@ -141,8 +155,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               res.contains('✅') ? Colors.green : Colors.red,
                           duration: const Duration(seconds: 3),
                         ));
+                        // تحديث الشاشة لإظهار تاريخ النسخ الجديد
+                        setState(() {});
                       }
                     },
+                    trailing: _isBoxInitialized && box.get('last_backup_date') != null
+                        ? Text(
+                            "آخر نسخة: ${intl.DateFormat('MM/dd').format(DateTime.parse(box.get('last_backup_date')))}",
+                            style: const TextStyle(fontSize: 12, color: Colors.grey),
+                          )
+                        : null,
                   ),
                   const Divider(),
                   ListTile(
@@ -226,19 +248,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ],
                   ),
-                  if (_useTempDriver)
-                    TextField(
-                      controller: _tempDriverCtrl,
-                      textAlign: TextAlign.right,
-                      decoration: InputDecoration(
-                        labelText: "اسم السائق المؤقت",
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                        prefixIcon:
-                            const Icon(Icons.person_add, color: Colors.orange),
-                        filled: true,
-                      ),
-                    ),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeInOut,
+                    child: _useTempDriver
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: TextField(
+                              controller: _tempDriverCtrl,
+                              textAlign: TextAlign.right,
+                              decoration: InputDecoration(
+                                labelText: "اسم السائق المؤقت",
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10)),
+                                prefixIcon: const Icon(Icons.person_add, color: Colors.orange),
+                                filled: true,
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                 ],
               ),
             ),
@@ -252,11 +281,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 controller: _priceCtrl,
                 textAlign: TextAlign.right,
                 decoration: InputDecoration(
-                  labelText: "سعر الرحلة (جنيه)",
+                  labelText: "سعر الرحلة",
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10)),
-                  prefixIcon:
-                      const Icon(Icons.attach_money, color: Colors.green),
+                  prefixIcon: const Icon(Icons.monetization_on, color: Colors.green),
+                  suffixText: "ج.م",
+                  suffixStyle: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
                   filled: true,
                 ),
                 keyboardType: TextInputType.number,
@@ -383,8 +413,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       fontSize: 18,
                       fontWeight: FontWeight.bold)),
             ),
-            const SizedBox(height: 40),
-          ],
+              const SizedBox(height: 40),
+            ],
+          ),
         ),
       ),
     );

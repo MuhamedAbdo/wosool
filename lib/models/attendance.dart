@@ -19,12 +19,16 @@ class DailyRecord extends HiveObject {
   @HiveField(4)
   final String? dailyNote; // ملاحظة اختيارية لليوم
 
+  @HiveField(5, defaultValue: false)
+  bool isLocked; // هل تم قفل الوردية؟
+
   DailyRecord({
     required this.date,
     required this.workersStatus,
     required this.priceAtTime,
     required this.driverName,
     this.dailyNote,
+    this.isLocked = false,
   });
 
   Map<String, dynamic> toJson() {
@@ -34,6 +38,7 @@ class DailyRecord extends HiveObject {
       'priceAtTime': priceAtTime,
       'driverName': driverName,
       'dailyNote': dailyNote,
+      'isLocked': isLocked,
     };
   }
 
@@ -44,6 +49,7 @@ class DailyRecord extends HiveObject {
       priceAtTime: json['priceAtTime'].toDouble(),
       driverName: json['driverName'],
       dailyNote: json['dailyNote'],
+      isLocked: json['isLocked'] ?? false,
     );
   }
 }

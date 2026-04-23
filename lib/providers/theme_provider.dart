@@ -24,10 +24,10 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   void _loadSettings() {
-    _isDarkMode = _settingsBox.get(_themeKey, defaultValue: false);
-    _mainDriver = _settingsBox.get(_mainDriverKey, defaultValue: "غير محدد");
-    _tempDriver = _settingsBox.get(_tempDriverKey, defaultValue: "");
-    _useTempDriver = _settingsBox.get(_useTempDriverKey, defaultValue: false);
+    _isDarkMode = _settingsBox.get(_themeKey, defaultValue: false) ?? false;
+    _mainDriver = _settingsBox.get(_mainDriverKey, defaultValue: "غير محدد") ?? "غير محدد";
+    _tempDriver = _settingsBox.get(_tempDriverKey, defaultValue: "") ?? "";
+    _useTempDriver = _settingsBox.get(_useTempDriverKey, defaultValue: false) ?? false;
   }
 
   void toggleTheme() {

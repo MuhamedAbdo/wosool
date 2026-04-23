@@ -144,7 +144,7 @@ class _EditRecordScreenState extends State<EditRecordScreen> {
               itemCount: editableStatus.length,
               itemBuilder: (context, index) {
                 String name = editableStatus.keys.elementAt(index);
-                return _buildEditWorkerCard(name);
+                return _buildEditWorkerCard(name, index);
               },
             ),
           ),
@@ -153,16 +153,29 @@ class _EditRecordScreenState extends State<EditRecordScreen> {
     );
   }
 
-  Widget _buildEditWorkerCard(String name) {
+  Widget _buildEditWorkerCard(String name, int index) {
     bool am = editableStatus[name]!["am"]!;
     bool pm = editableStatus[name]!["pm"]!;
     bool isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+    return TweenAnimationBuilder<double>(
+      duration: Duration(milliseconds: 400 + (index * 50).clamp(0, 1000)),
+      curve: Curves.easeOutCubic,
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      builder: (context, value, child) {
+        return Transform.translate(
+          offset: Offset(0, 50 * (1 - value)),
+          child: Opacity(
+            opacity: value,
+            child: child,
+          ),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10),
@@ -196,6 +209,7 @@ class _EditRecordScreenState extends State<EditRecordScreen> {
             onTap: () => setState(() => editableStatus[name]!["pm"] = !pm),
           ),
         ],
+      ),
       ),
     );
   }

@@ -37,6 +37,10 @@ class BackupService {
         );
 
         await _reopenHive();
+        if (outputFile != null) {
+          final sBox = await Hive.openBox('settings');
+          await sBox.put('last_backup_date', DateTime.now().toIso8601String());
+        }
         return outputFile != null
             ? "✅ تم حفظ النسخة بنجاح"
             : "⚠️ تم إلغاء الحفظ";
@@ -66,6 +70,11 @@ class BackupService {
 
       if (await file.exists()) {
         await file.delete();
+      }
+
+      if (outputFile != null) {
+        final sBox = await Hive.openBox('settings');
+        await sBox.put('last_backup_date', DateTime.now().toIso8601String());
       }
 
       return outputFile != null ? "✅ تم حفظ النسخة بنجاح" : "⚠️ تم إلغاء الحفظ";

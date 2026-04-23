@@ -67,11 +67,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (existingRecord != null) {
+      final record = existingRecord;
       setState(() {
-        isDateLocked = true;
-        temporaryDriver = existingRecord!.driverName;
-        temporaryPrice = existingRecord.priceAtTime;
-        temporaryNote = existingRecord.dailyNote;
+        isDateLocked = record.isLocked;
+        temporaryDriver = record.driverName;
+        temporaryPrice = record.priceAtTime;
+        temporaryNote = record.dailyNote;
 
         currentAttendance.clear();
         temporaryWorkers.clear();
@@ -79,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
         List<String> permanentWorkers =
             settingsBox.get('workers', defaultValue: <String>[]).cast<String>();
 
-        existingRecord.workersStatus.forEach((name, value) {
+        record.workersStatus.forEach((name, value) {
           currentAttendance[name] = {
             "am": value >= 0.5,
             "pm": value == 1.0,
@@ -256,6 +257,63 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _handleBulkAction(List<String> allWorkers, bool toAwda) {
+    if (isDateLocked) return;
+
+    setState(() {
+      for (var name in allWorkers) {
+        currentAttendance.putIfAbsent(name, () => {"am": false, "pm": false});
+        if (toAwda) {
+          currentAttendance[name]!["am"] = true;
+          currentAttendance[name]!["pm"] = true;
+        } else {
+          currentAttendance[name]!["am"] = true;
+          currentAttendance[name]!["pm"] = false;
+        }
+      }
+    });
+
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+            toAwda ? "✅ تم تسجيل الجميع عودة" : "✅ تم تسجيل الجميع ذهاب",
+            textAlign: TextAlign.center),
+        backgroundColor: toAwda ? Colors.green : Colors.orange,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _showLockConfirmDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text("إنهاء الوردية وقفل السجل؟", textAlign: TextAlign.center),
+        content: const Text(
+          "بعد قفل السجل لن تتمكن من تعديله مرة أخرى اليوم. هل أنت متأكد؟",
+          textAlign: TextAlign.right,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("إلغاء"),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () {
+              Navigator.pop(context);
+              _saveDailyRecord(isLocking: true);
+            },
+            child: const Text("نعم، قفل السجل", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_isBoxesInitialized) {
@@ -377,32 +435,36 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: Column(
         children: [
-          _buildDateSelector(),
-          _buildDriverSection(currentDriver),
-          _buildPriceSection(price),
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.only(bottom: 20),
-              itemCount: allWorkers.length,
-              itemBuilder: (context, index) {
-                String name = allWorkers[index];
-                bool isTemp = temporaryWorkers.contains(name);
-                currentAttendance.putIfAbsent(
-                    name, () => {"am": false, "pm": false});
-                return _buildWorkerCard(name, isTemp);
-              },
+            child: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(child: _buildDateSelector()),
+                SliverToBoxAdapter(child: _buildDriverSection(currentDriver)),
+                SliverToBoxAdapter(child: _buildPriceSection(price)),
+                if (!isDateLocked)
+                  SliverToBoxAdapter(child: _buildBulkActionSection(allWorkers)),
+                SliverPadding(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        String name = allWorkers[index];
+                        bool isTemp = temporaryWorkers.contains(name);
+                        currentAttendance.putIfAbsent(
+                            name, () => {"am": false, "pm": false});
+                        return _buildWorkerCard(name, isTemp, index);
+                      },
+                      childCount: allWorkers.length,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           _buildBottomPanel(totalMoney, effectiveWorkerCount),
         ],
       ),
-      floatingActionButton: isDateLocked
-          ? null
-          : FloatingActionButton(
-              onPressed: _addTemporaryWorker,
-              backgroundColor: Colors.orangeAccent,
-              child: const Icon(Icons.person_add_alt_1, color: Colors.white),
-            ),
+      floatingActionButton: null,
     );
   }
 
@@ -539,47 +601,156 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildWorkerCard(String name, bool isTemp) {
+  Widget _buildBulkActionSection(List<String> allWorkers) {
+    // التحقق هل الجميع سجل ذهاب أم لا
+    bool allZahab = allWorkers.isNotEmpty &&
+        allWorkers.every((name) => currentAttendance[name]?["am"] == true);
+    // التحقق هل الجميع سجل عودة أيضاً
+    bool allAwda = allWorkers.isNotEmpty &&
+        allWorkers.every((name) => currentAttendance[name]?["pm"] == true);
+
+    bool showAwda = allZahab && !allAwda;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: ElevatedButton.icon(
+              onPressed: () => _handleBulkAction(allWorkers, showAwda),
+              icon: Icon(showAwda ? Icons.playlist_add_check : Icons.done_all,
+                  color: Colors.white, size: 20),
+              label: Text(showAwda ? "تسجيل الجميع عودة" : "تسجيل الجميع ذهاب",
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: showAwda ? Colors.green : Colors.orangeAccent,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(double.infinity, 50),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15)),
+                elevation: 2,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 2,
+            child: ElevatedButton.icon(
+              onPressed: _addTemporaryWorker,
+              icon: const Icon(Icons.person_add_alt_1,
+                  color: Colors.white, size: 20),
+              label: const Text("إضافة عامل",
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4A80F0),
+                foregroundColor: Colors.white,
+                minimumSize: const Size(double.infinity, 50),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15)),
+                elevation: 2,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWorkerCard(String name, bool isTemp, int index) {
     bool am = currentAttendance[name]?["am"] ?? false;
     bool pm = currentAttendance[name]?["pm"] ?? false;
 
-    return Opacity(
-      opacity: isDateLocked ? 0.8 : 1.0,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10)
-          ],
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return TweenAnimationBuilder<double>(
+      duration: Duration(milliseconds: 400 + (index * 50).clamp(0, 1000)),
+      curve: Curves.easeOutCubic,
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      builder: (context, value, child) {
+        return Transform.translate(
+          offset: Offset(0, 50 * (1 - value)),
+          child: Opacity(
+            opacity: value,
+            child: child,
+          ),
+        );
+      },
+      child: Opacity(
+        opacity: isDateLocked ? 0.8 : 1.0,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(25),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4))
+            ],
+          ),
+          child: Column(
+            children: [
+              Row(
                 children: [
-                  Text(name,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 16)),
-                  if (isTemp)
-                    const Text("عامل مؤقت",
-                        style: TextStyle(color: Colors.orange, fontSize: 11)),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4A80F0).withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.person, color: Color(0xFF4A80F0), size: 24),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 18)),
+                        if (isTemp)
+                          const Text("عامل مؤقت",
+                              style: TextStyle(color: Colors.orange, fontSize: 12)),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-            ),
-            _tripButton(
-                "ذهاب", Icons.wb_sunny_outlined, am, Colors.amber.shade700, () {
-              setState(() => currentAttendance[name]!["am"] = !am);
-            }),
-            const SizedBox(width: 10),
-            _tripButton("عودة", Icons.nightlight_round_outlined, pm,
-                Colors.indigo.shade700, () {
-              setState(() => currentAttendance[name]!["pm"] = !pm);
-            }),
-          ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: _tripButton(
+                        "ذهاب", Icons.wb_sunny, am && !pm, Colors.orange.shade600, () {
+                      setState(() {
+                        if (am && !pm) {
+                          currentAttendance[name]!["am"] = false;
+                          currentAttendance[name]!["pm"] = false;
+                        } else {
+                          currentAttendance[name]!["am"] = true;
+                          currentAttendance[name]!["pm"] = false;
+                        }
+                      });
+                    }),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _tripButton("عودة", Icons.check_circle, pm,
+                        Colors.green.shade600, () {
+                      setState(() {
+                        if (pm) {
+                          currentAttendance[name]!["pm"] = false;
+                          currentAttendance[name]!["am"] = false;
+                        } else {
+                          currentAttendance[name]!["pm"] = true;
+                          currentAttendance[name]!["am"] = true;
+                        }
+                      });
+                    }),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -587,25 +758,33 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _tripButton(String label, IconData icon, bool isSelected, Color color,
       VoidCallback onTap) {
+    bool isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: isDateLocked ? null : onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      borderRadius: BorderRadius.circular(15),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: isSelected ? color : Colors.grey.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
+          color: isSelected
+              ? color
+              : (isDark ? Colors.grey.shade800 : Colors.grey.shade100),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(
+            color: isSelected ? color : Colors.transparent,
+            width: 2,
+          ),
         ),
-        child: Row(
+        child: Column(
           children: [
             Icon(icon,
-                size: 16, color: isSelected ? Colors.white : Colors.grey),
-            const SizedBox(width: 6),
+                size: 24, color: isSelected ? Colors.white : Colors.grey),
+            const SizedBox(height: 4),
             Text(
               label,
               style: TextStyle(
-                  color: isSelected ? Colors.white : Colors.grey,
-                  fontSize: 13,
+                  color: isSelected ? Colors.white : Colors.grey.shade600,
+                  fontSize: 14,
                   fontWeight: FontWeight.bold),
             ),
           ],
@@ -615,13 +794,23 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildBottomPanel(double totalMoney, double effectiveCount) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 15, 20, 25),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(35)),
-        boxShadow: [const BoxShadow(color: Colors.black12, blurRadius: 15)],
-      ),
+    return TweenAnimationBuilder<double>(
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeOutCubic,
+      tween: Tween<double>(begin: 100.0, end: 0.0),
+      builder: (context, value, child) {
+        return Transform.translate(
+          offset: Offset(0, value),
+          child: child,
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 15),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(35)),
+          boxShadow: [const BoxShadow(color: Colors.black12, blurRadius: 15)],
+        ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -665,26 +854,52 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             )
           else
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4A80F0),
-                minimumSize: const Size(double.infinity, 55),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18)),
-              ),
-              onPressed: _saveDailyRecord,
-              child: const Text("حفظ السجل النهائي",
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold)),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      side: const BorderSide(color: Colors.green),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18)),
+                    ),
+                    onPressed: () => _saveDailyRecord(isLocking: false),
+                    icon: const Icon(Icons.save_outlined, color: Colors.green),
+                    label: const Text("حفظ مسودة",
+                        style: TextStyle(
+                            color: Colors.green,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF4A80F0),
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18)),
+                    ),
+                    onPressed: _showLockConfirmDialog,
+                    icon: const Icon(Icons.lock_outline, color: Colors.white),
+                    label: const Text("إنهاء الوردية",
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
             ),
         ],
+      ),
       ),
     );
   }
 
-  void _saveDailyRecord() {
+  void _saveDailyRecord({bool isLocking = false}) {
     Map<String, double> finalData = {};
     currentAttendance.forEach((name, status) {
       double val = 0;
@@ -697,16 +912,37 @@ class _HomeScreenState extends State<HomeScreen> {
     String driverForToday =
         temporaryDriver.isNotEmpty ? temporaryDriver : themeProvider.mainDriver;
 
-    attendanceBox.add(DailyRecord(
+    DailyRecord record = DailyRecord(
       date: selectedDate,
       workersStatus: finalData,
       priceAtTime: temporaryPrice ?? settingsBox.get('tripPrice', defaultValue: 65.0),
       driverName: driverForToday,
       dailyNote: temporaryNote,
-    ));
+      isLocked: isLocking,
+    );
 
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text("تم الحفظ بنجاح"), backgroundColor: Colors.green));
+    // البحث عن سجل موجود لتحديثه
+    int existingIndex = -1;
+    for (int i = 0; i < attendanceBox.length; i++) {
+      DailyRecord? r = attendanceBox.getAt(i);
+      if (r != null &&
+          r.date.year == selectedDate.year &&
+          r.date.month == selectedDate.month &&
+          r.date.day == selectedDate.day) {
+        existingIndex = i;
+        break;
+      }
+    }
+
+    if (existingIndex != -1) {
+      attendanceBox.putAt(existingIndex, record);
+    } else {
+      attendanceBox.add(record);
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(isLocking ? "تم قفل الوردية بنجاح" : "تم حفظ المسودة بنجاح"),
+        backgroundColor: isLocking ? Colors.blueAccent : Colors.green));
     _checkDateLock();
   }
 }

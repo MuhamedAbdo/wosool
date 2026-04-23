@@ -22,13 +22,14 @@ class DailyRecordAdapter extends TypeAdapter<DailyRecord> {
       priceAtTime: fields[2] as double,
       driverName: fields[3] as String,
       dailyNote: fields[4] as String?,
+      isLocked: fields[5] == null ? false : fields[5] as bool,
     );
   }
 
   @override
   void write(BinaryWriter writer, DailyRecord obj) {
     writer
-      ..writeByte(5)
+      ..writeByte(6)
       ..writeByte(0)
       ..write(obj.date)
       ..writeByte(1)
@@ -38,7 +39,9 @@ class DailyRecordAdapter extends TypeAdapter<DailyRecord> {
       ..writeByte(3)
       ..write(obj.driverName)
       ..writeByte(4)
-      ..write(obj.dailyNote);
+      ..write(obj.dailyNote)
+      ..writeByte(5)
+      ..write(obj.isLocked);
   }
 
   @override
