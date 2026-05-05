@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 
 import 'package:universal_html/html.dart' as html;
+import 'package:printing/printing.dart';
 
 import '../models/attendance.dart';
 import '../widgets/custom_app_bar.dart';
@@ -58,9 +59,7 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
           IconButton(
             icon:
                 const Icon(Icons.picture_as_pdf, color: Colors.white, size: 26),
-            onPressed: () => _tabController.index == 0
-                ? _generateAndShareCarPdf(widget.records)
-                : null,
+            onPressed: () => _showPdfSelectionMenu(context),
           ),
           const SizedBox(width: 8),
         ],
@@ -253,6 +252,48 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
     );
   }
 
+  void _showPdfSelectionMenu(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              "اختر نوع التقرير",
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                fontFamily: 'Amiri',
+              ),
+            ),
+            const SizedBox(height: 15),
+            ListTile(
+              leading: const Icon(Icons.directions_car, color: Color(0xFF4A80F0)),
+              title: const Text("تقرير النقل الشهري", style: TextStyle(fontFamily: 'Amiri', fontWeight: FontWeight.bold)),
+              onTap: () {
+                Navigator.pop(context);
+                _generateAndShareCarPdf(widget.records);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.people_alt, color: Colors.green),
+              title: const Text("تقرير مفصل - حركة العمال", style: TextStyle(fontFamily: 'Amiri', fontWeight: FontWeight.bold)),
+              onTap: () {
+                Navigator.pop(context);
+                _generateDetailedMovementPdf(widget.records);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _generateAndShareCarPdf(List<DailyRecord> records) async {
     showDialog(
       context: context,
@@ -288,11 +329,11 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
         driverTotals[dName] = (driverTotals[dName] ?? 0.0) + money;
 
         return [
-          r.dailyNote ?? "-",
-          "${money.toStringAsFixed(1)} ج.م",
-          dName,
-          att.toStringAsFixed(1),
           intl.DateFormat('yyyy/MM/dd').format(r.date),
+          att.toStringAsFixed(1),
+          dName,
+          "${money.toStringAsFixed(1)} ج.م",
+          r.dailyNote ?? "-",
         ];
       }).toList();
 
@@ -308,7 +349,7 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
                     style: pw.TextStyle(fontSize: 20, font: ttfBold))),
             pw.SizedBox(height: 20),
             pw.TableHelper.fromTextArray(
-              headers: ["ملاحظات", "المبلغ", "السائق", "الحضور", "التاريخ"],
+              headers: ["التاريخ", "الحضور", "السائق", "المبلغ", "ملاحظات"],
               data: tableData,
               headerDecoration:
                   const pw.BoxDecoration(color: PdfColors.blueAccent),
@@ -316,11 +357,11 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
               cellStyle: pw.TextStyle(font: ttfRegular),
               cellAlignment: pw.Alignment.center,
               columnWidths: {
-                0: const pw.FlexColumnWidth(2),
-                1: const pw.FlexColumnWidth(1.2),
+                0: const pw.FlexColumnWidth(1.2),
+                1: const pw.FlexColumnWidth(1),
                 2: const pw.FlexColumnWidth(1.5),
-                3: const pw.FlexColumnWidth(1),
-                4: const pw.FlexColumnWidth(1.2),
+                3: const pw.FlexColumnWidth(1.2),
+                4: const pw.FlexColumnWidth(2),
               },
             ),
             pw.SizedBox(height: 20),
@@ -409,6 +450,138 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
       } else {
         final directory = await getTemporaryDirectory();
         final File file = File("${directory.path}/report.pdf");
+        await file.writeAsBytes(pdfBytes);
+        await Share.shareXFiles([XFile(file.path)]);
+      }
+    } catch (e) {
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("خطأ: $e")),
+        );
+      }
+    }
+  }
+
+  Future<void> _generateDetailedMovementPdf(List<DailyRecord> records) async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(child: CircularProgressIndicator()),
+    );
+
+    try {
+      final pdf = pw.Document();
+      final fontData = await rootBundle.load("assets/fonts/Amiri-Regular.ttf");
+      final boldFontData = await rootBundle.load("assets/fonts/Amiri-Bold.ttf");
+      final ttfRegular = pw.Font.ttf(fontData);
+      final ttfBold = pw.Font.ttf(boldFontData);
+
+      // تحميل خط الأيقونات (Material Icons)
+      final iconsFont = await PdfGoogleFonts.materialIcons();
+      final iconCheck = pw.IconData(0xe5ca);
+      final iconClose = pw.IconData(0xe5cd);
+      
+      // جلب كل العمال المذكورين في هذا الشهر
+      Set<String> allWorkers = {};
+      for (var r in records) {
+        allWorkers.addAll(r.workersStatus.keys);
+      }
+      List<String> sortedWorkers = allWorkers.toList()..sort();
+
+      // ترتيب السجلات بالتاريخ
+      records.sort((a, b) => a.date.compareTo(b.date));
+
+      for (var record in records) {
+        pdf.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat.a4,
+            theme: pw.ThemeData.withFont(base: ttfRegular, bold: ttfBold),
+            textDirection: pw.TextDirection.rtl,
+            build: (pw.Context context) {
+              int serial = 1;
+              double dailyTotal = 0;
+              
+              List<List<dynamic>> tableData = sortedWorkers.map((worker) {
+                double status = record.workersStatus[worker] ?? 0.0;
+                dailyTotal += status;
+                
+                bool isZahab = status >= 0.5;
+                bool isOuda = status == 1.0;
+
+                return [
+                  pw.Text(""), // ملاحظات
+                  pw.Icon(
+                    isOuda ? iconCheck : iconClose,
+                    font: iconsFont,
+                    color: isOuda ? PdfColors.green : PdfColors.red,
+                    size: 15,
+                  ),
+                  pw.Icon(
+                    isZahab ? iconCheck : iconClose,
+                    font: iconsFont,
+                    color: isZahab ? PdfColors.green : PdfColors.red,
+                    size: 15,
+                  ),
+                  pw.Text(worker),
+                  pw.Text("${serial++}"),
+                ];
+              }).toList();
+
+              return pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Center(
+                    child: pw.Text(
+                      "حركة العمال ليوم ${intl.DateFormat('yyyy/MM/dd').format(record.date)}",
+                      style: pw.TextStyle(font: ttfBold, fontSize: 18),
+                    ),
+                  ),
+                  pw.SizedBox(height: 20),
+                  pw.TableHelper.fromTextArray(
+                    headers: ["ملاحظات", "عودة", "ذهاب", "إسم", "م"],
+                    data: tableData,
+                    headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
+                    headerStyle: pw.TextStyle(font: ttfBold),
+                    cellStyle: pw.TextStyle(font: ttfRegular),
+                    cellAlignment: pw.Alignment.center,
+                    columnWidths: {
+                      0: const pw.FlexColumnWidth(2),
+                      1: const pw.FixedColumnWidth(50),
+                      2: const pw.FixedColumnWidth(50),
+                      3: const pw.FlexColumnWidth(3),
+                      4: const pw.FixedColumnWidth(30),
+                    },
+                  ),
+                  pw.SizedBox(height: 20),
+                  pw.Container(
+                    alignment: pw.Alignment.centerLeft,
+                    child: pw.Text(
+                      "إجمالي الحضور: ${dailyTotal.toStringAsFixed(1)}",
+                      style: pw.TextStyle(font: ttfBold, fontSize: 14),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+      }
+
+      final Uint8List pdfBytes = await pdf.save();
+      if (mounted) Navigator.pop(context);
+
+      if (kIsWeb) {
+        final blob = html.Blob([pdfBytes], 'application/pdf');
+        final url = html.Url.createObjectUrlFromBlob(blob);
+        html.AnchorElement(href: url)
+          ..setAttribute("download",
+              "detailed_report_${intl.DateFormat('yyyy_MM').format(widget.selectedMonth)}.pdf")
+          ..click();
+        html.Url.revokeObjectUrl(url);
+      } else {
+        final directory = await getTemporaryDirectory();
+        final File file = File("${directory.path}/detailed_report.pdf");
         await file.writeAsBytes(pdfBytes);
         await Share.shareXFiles([XFile(file.path)]);
       }
