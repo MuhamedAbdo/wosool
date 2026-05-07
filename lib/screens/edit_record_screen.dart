@@ -24,13 +24,15 @@ class _EditRecordScreenState extends State<EditRecordScreen> {
       editableStatus = {};
       record.workersStatus.forEach((name, value) {
         editableStatus[name] = {
-          "am": value >= 0.5, // إذا كان 0.5 أو 1.0 يعتبر ذهاب
-          "pm": value == 1.0, // إذا كان 1.0 يعتبر ذهاب وعودة
+          "am": value == 0.5 || value == 1.1 || value == 1.0,
+          "pm": value == 0.6 || value == 1.1 || value == 1.0,
         };
       });
       isInitialized = true;
     }
   }
+
+
 
   @override
   Widget build(BuildContext context) {
@@ -260,8 +262,16 @@ class _EditRecordScreenState extends State<EditRecordScreen> {
 
     editableStatus.forEach((name, status) {
       double val = 0;
-      if (status["am"] == true) val += 0.5;
-      if (status["pm"] == true) val += 0.5;
+      bool am = status["am"] == true;
+      bool pm = status["pm"] == true;
+
+      if (am && pm) {
+        val = 1.1;
+      } else if (am) {
+        val = 0.5;
+      } else if (pm) {
+        val = 0.6;
+      }
       record.workersStatus[name] = val;
     });
 

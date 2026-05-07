@@ -103,8 +103,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
       // الحصول على رقم الأسبوع في الشهر (تقريبياً)
       int week = ((record.date.day - 1) / 7).floor() + 1;
       double dayTotal = 0;
-      record.workersStatus.forEach((name, value) {
-        dayTotal += (value * record.priceAtTime);
+      record.workersStatus.forEach((name, v) {
+        double val = 0;
+        if (v == 1.1 || v == 1.0) {
+          val = 1.0;
+        } else if (v == 0.5 || v == 0.6) {
+          val = 0.5;
+        } else {
+          val = v;
+        }
+        dayTotal += (val * record.priceAtTime);
       });
       weeklyRevenue[week] = (weeklyRevenue[week] ?? 0) + dayTotal;
     }
@@ -212,9 +220,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget _buildRecordCard(DailyRecord record, int index) {
     double dailyTotal = 0;
     double effectiveCount = 0;
-    record.workersStatus.forEach((name, value) {
-      dailyTotal += (value * record.priceAtTime);
-      effectiveCount += value;
+    record.workersStatus.forEach((name, v) {
+      double val = 0;
+      if (v == 1.1 || v == 1.0) {
+        val = 1.0;
+      } else if (v == 0.5 || v == 0.6) {
+        val = 0.5;
+      } else {
+        val = v;
+      }
+
+      dailyTotal += (val * record.priceAtTime);
+      effectiveCount += val;
     });
 
     return TweenAnimationBuilder<double>(

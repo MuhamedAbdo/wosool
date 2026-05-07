@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:universal_html/html.dart' as html;
 import 'package:printing/printing.dart';
 
+import 'package:hive_flutter/hive_flutter.dart';
 import '../models/attendance.dart';
 import '../widgets/custom_app_bar.dart';
 
@@ -99,7 +100,11 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
     Map<String, double> driverTotals = {};
 
     List<DataRow> rows = widget.records.map((r) {
-      double att = r.workersStatus.values.fold(0.0, (sum, v) => sum + v);
+      double att = r.workersStatus.values.fold(0.0, (sum, v) {
+        if (v == 1.1 || v == 1.0) return sum + 1.0;
+        if (v == 0.5 || v == 0.6) return sum + 0.5;
+        return sum + v;
+      });
       double money = att * r.priceAtTime;
 
       totalAttendance += att;
@@ -205,8 +210,17 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
     Map<String, double> workerTotals = {};
 
     for (var record in widget.records) {
-      record.workersStatus.forEach((name, value) {
-        workerTotals[name] = (workerTotals[name] ?? 0.0) + value;
+      record.workersStatus.forEach((name, v) {
+        double val = 0;
+        if (v == 1.1 || v == 1.0) {
+          val = 1.0;
+        } else if (v == 0.5 || v == 0.6) {
+          val = 0.5;
+        } else {
+          val = v;
+        }
+        
+        workerTotals[name] = (workerTotals[name] ?? 0.0) + val;
       });
     }
 
@@ -315,7 +329,11 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
       Map<String, double> driverTotals = {};
 
       List<List<String>> tableData = records.map((r) {
-        double att = r.workersStatus.values.fold(0.0, (sum, v) => sum + v);
+        double att = r.workersStatus.values.fold(0.0, (sum, v) {
+          if (v == 1.1 || v == 1.0) return sum + 1.0;
+          if (v == 0.5 || v == 0.6) return sum + 0.5;
+          return sum + v;
+        });
         double money = att * r.priceAtTime;
 
         monthlyTotalAttendance += att;
@@ -482,12 +500,28 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
       final iconCheck = pw.IconData(0xe5ca);
       final iconClose = pw.IconData(0xe5cd);
       
-      // جلب كل العمال المذكورين في هذا الشهر
-      Set<String> allWorkers = {};
+      // جلب العمال الدائمين من الإعدادات للحفاظ على الترتيب المعتمد في التطبيق
+      final settingsBox = Hive.box('settings');
+      List<String> permanentWorkers = settingsBox.get('workers', defaultValue: <String>[]).cast<String>();
+      
+      // جلب كل العمال المذكورين في السجلات المختارة (هذا الشهر)
+      Set<String> allWorkersSet = {};
       for (var r in records) {
-        allWorkers.addAll(r.workersStatus.keys);
+        allWorkersSet.addAll(r.workersStatus.keys);
       }
-      List<String> sortedWorkers = allWorkers.toList()..sort();
+      
+      // بناء القائمة النهائية: العمال الدائمون أولاً (بترتيبهم)، ثم العمال المؤقتون (بترتيب ظهورهم)
+      List<String> orderedWorkers = [...permanentWorkers];
+      for (var r in records) {
+        for (var worker in r.workersStatus.keys) {
+          if (!orderedWorkers.contains(worker)) {
+            orderedWorkers.add(worker);
+          }
+        }
+      }
+      
+      // الاحتفاظ فقط بالعمال الذين لديهم سجل حضور في هذه الفترة
+      orderedWorkers.retainWhere((worker) => allWorkersSet.contains(worker));
 
       // ترتيب السجلات بالتاريخ
       records.sort((a, b) => a.date.compareTo(b.date));
@@ -502,12 +536,21 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
               int serial = 1;
               double dailyTotal = 0;
               
-              List<List<dynamic>> tableData = sortedWorkers.map((worker) {
+              List<List<dynamic>> tableData = orderedWorkers.map((worker) {
                 double status = record.workersStatus[worker] ?? 0.0;
-                dailyTotal += status;
+                double val = 0;
+                if (status == 1.1 || status == 1.0) {
+                  val = 1.0;
+                } else if (status == 0.5 || status == 0.6) {
+                  val = 0.5;
+                } else {
+                  val = status;
+                }
                 
-                bool isZahab = status >= 0.5;
-                bool isOuda = status == 1.0;
+                dailyTotal += val;
+                
+                bool isZahab = status == 0.5 || status == 1.1 || status == 1.0;
+                bool isOuda = status == 0.6 || status == 1.1 || status == 1.0;
 
                 return [
                   pw.Text(""), // ملاحظات
@@ -538,13 +581,8 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
                     ),
                   ),
                   pw.SizedBox(height: 20),
-                  pw.TableHelper.fromTextArray(
-                    headers: ["ملاحظات", "عودة", "ذهاب", "إسم", "م"],
-                    data: tableData,
-                    headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
-                    headerStyle: pw.TextStyle(font: ttfBold),
-                    cellStyle: pw.TextStyle(font: ttfRegular),
-                    cellAlignment: pw.Alignment.center,
+                  pw.Table(
+                    border: pw.TableBorder.all(color: PdfColors.grey400),
                     columnWidths: {
                       0: const pw.FlexColumnWidth(2),
                       1: const pw.FixedColumnWidth(50),
@@ -552,6 +590,30 @@ class _ReportsTablesScreenState extends State<ReportsTablesScreen>
                       3: const pw.FlexColumnWidth(3),
                       4: const pw.FixedColumnWidth(30),
                     },
+                    children: [
+                      // Header Row
+                      pw.TableRow(
+                        decoration: const pw.BoxDecoration(color: PdfColors.grey300),
+                        children: [
+                          pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Center(child: pw.Text("ملاحظات", style: pw.TextStyle(font: ttfBold)))),
+                          pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Center(child: pw.Text("عودة", style: pw.TextStyle(font: ttfBold)))),
+                          pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Center(child: pw.Text("ذهاب", style: pw.TextStyle(font: ttfBold)))),
+                          pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Center(child: pw.Text("إسم", style: pw.TextStyle(font: ttfBold)))),
+                          pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Center(child: pw.Text("م", style: pw.TextStyle(font: ttfBold)))),
+                        ],
+                      ),
+                      // Data Rows
+                      ...tableData.map((row) {
+                        return pw.TableRow(
+                          children: row.map((cell) {
+                            return pw.Padding(
+                              padding: const pw.EdgeInsets.all(5),
+                              child: pw.Center(child: cell as pw.Widget),
+                            );
+                          }).toList(),
+                        );
+                      }),
+                    ],
                   ),
                   pw.SizedBox(height: 20),
                   pw.Container(

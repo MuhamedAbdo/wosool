@@ -82,8 +82,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
         record.workersStatus.forEach((name, value) {
           currentAttendance[name] = {
-            "am": value >= 0.5,
-            "pm": value == 1.0,
+            "am": value == 0.5 || value == 1.1 || value == 1.0,
+            "pm": value == 0.6 || value == 1.1 || value == 1.0,
           };
           if (!permanentWorkers.contains(name)) {
             temporaryWorkers.add(name);
@@ -264,11 +264,11 @@ class _HomeScreenState extends State<HomeScreen> {
       for (var name in allWorkers) {
         currentAttendance.putIfAbsent(name, () => {"am": false, "pm": false});
         if (toAwda) {
-          currentAttendance[name]!["am"] = true;
+          // تسجيل الجميع عودة (تحديث خانة العودة فقط)
           currentAttendance[name]!["pm"] = true;
         } else {
+          // تسجيل الجميع ذهاب (تحديث خانة الذهاب فقط)
           currentAttendance[name]!["am"] = true;
-          currentAttendance[name]!["pm"] = false;
         }
       }
     });
@@ -720,15 +720,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Expanded(
                     child: _tripButton(
-                        "ذهاب", Icons.wb_sunny, am && !pm, Colors.orange.shade600, () {
+                        "ذهاب", Icons.wb_sunny, am, Colors.orange.shade600, () {
                       setState(() {
-                        if (am && !pm) {
-                          currentAttendance[name]!["am"] = false;
-                          currentAttendance[name]!["pm"] = false;
-                        } else {
-                          currentAttendance[name]!["am"] = true;
-                          currentAttendance[name]!["pm"] = false;
-                        }
+                        currentAttendance[name]!["am"] = !am;
                       });
                     }),
                   ),
@@ -737,13 +731,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: _tripButton("عودة", Icons.check_circle, pm,
                         Colors.green.shade600, () {
                       setState(() {
-                        if (pm) {
-                          currentAttendance[name]!["pm"] = false;
-                          currentAttendance[name]!["am"] = false;
-                        } else {
-                          currentAttendance[name]!["pm"] = true;
-                          currentAttendance[name]!["am"] = true;
-                        }
+                        currentAttendance[name]!["pm"] = !pm;
                       });
                     }),
                   ),
@@ -903,8 +891,16 @@ class _HomeScreenState extends State<HomeScreen> {
     Map<String, double> finalData = {};
     currentAttendance.forEach((name, status) {
       double val = 0;
-      if (status["am"] == true) val += 0.5;
-      if (status["pm"] == true) val += 0.5;
+      bool am = status["am"] == true;
+      bool pm = status["pm"] == true;
+      
+      if (am && pm) {
+        val = 1.1; // كلا الرحلتين
+      } else if (am) {
+        val = 0.5; // ذهاب فقط
+      } else if (pm) {
+        val = 0.6; // عودة فقط
+      }
       finalData[name] = val;
     });
 
