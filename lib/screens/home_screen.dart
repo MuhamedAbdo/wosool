@@ -28,6 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
   double? temporaryPrice;
   String? temporaryNote;
   bool isDateLocked = false;
+  bool isDraftSaved = false;
 
   @override
   void initState() {
@@ -93,6 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       setState(() {
         isDateLocked = false;
+        isDraftSaved = false;
         currentAttendance.clear();
         temporaryWorkers.clear();
         temporaryDriver = "";
@@ -264,11 +266,14 @@ class _HomeScreenState extends State<HomeScreen> {
       for (var name in allWorkers) {
         currentAttendance.putIfAbsent(name, () => {"am": false, "pm": false});
         if (toAwda) {
-          // تسجيل الجميع عودة (تحديث خانة العودة فقط)
-          currentAttendance[name]!["pm"] = true;
+          // تسجيل العودة فقط لمن له ذهاب مسجَّل، والباقون دون تغيير
+          if (currentAttendance[name]!["am"] == true) {
+            currentAttendance[name]!["pm"] = true;
+          }
         } else {
-          // تسجيل الجميع ذهاب (تحديث خانة الذهاب فقط)
+          // تسجيل الجميع ذهاب (ذهاب فقط)
           currentAttendance[name]!["am"] = true;
+          currentAttendance[name]!["pm"] = false;
         }
       }
     });
@@ -482,6 +487,7 @@ class _HomeScreenState extends State<HomeScreen> {
           if (picked != null) {
             setState(() {
               selectedDate = picked;
+              isDraftSaved = false;
               _checkDateLock();
             });
           }
@@ -602,14 +608,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildBulkActionSection(List<String> allWorkers) {
-    // التحقق هل الجميع سجل ذهاب أم لا
-    bool allZahab = allWorkers.isNotEmpty &&
+    // الشرط A: الجميع سجّل ذهاب (كل القيم >= 0.5)
+    bool allDeparted = allWorkers.isNotEmpty &&
         allWorkers.every((name) => currentAttendance[name]?["am"] == true);
-    // التحقق هل الجميع سجل عودة أيضاً
-    bool allAwda = allWorkers.isNotEmpty &&
-        allWorkers.every((name) => currentAttendance[name]?["pm"] == true);
 
-    bool showAwda = allZahab && !allAwda;
+    // الشرط B: تم حفظ مسودة
+    // الزر يتحول إلى "تسجيل الجميع عودة" إذا تحقق أي من الشرطين (OR)
+    bool showAwda = allDeparted || isDraftSaved;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -619,12 +624,12 @@ class _HomeScreenState extends State<HomeScreen> {
             flex: 3,
             child: ElevatedButton.icon(
               onPressed: () => _handleBulkAction(allWorkers, showAwda),
-              icon: Icon(showAwda ? Icons.playlist_add_check : Icons.done_all,
+              icon: Icon(showAwda ? Icons.done_all : Icons.check_circle_outline,
                   color: Colors.white, size: 20),
               label: Text(showAwda ? "تسجيل الجميع عودة" : "تسجيل الجميع ذهاب",
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: showAwda ? Colors.green : Colors.orangeAccent,
+                backgroundColor: showAwda ? Colors.green : Colors.orange,
                 foregroundColor: Colors.white,
                 minimumSize: const Size(double.infinity, 50),
                 shape: RoundedRectangleBorder(
@@ -939,6 +944,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(isLocking ? "تم قفل الوردية بنجاح" : "تم حفظ المسودة بنجاح"),
         backgroundColor: isLocking ? Colors.blueAccent : Colors.green));
+    isDraftSaved = !isLocking;
     _checkDateLock();
   }
 }
