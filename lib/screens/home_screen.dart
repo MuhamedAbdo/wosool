@@ -71,6 +71,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final record = existingRecord;
       setState(() {
         isDateLocked = record.isLocked;
+        // مسودة محفوظة = سجل موجود وغير مقفل (يُستعاد بعد إعادة فتح التطبيق)
+        isDraftSaved = !record.isLocked;
         temporaryDriver = record.driverName;
         temporaryPrice = record.priceAtTime;
         temporaryNote = record.dailyNote;
@@ -487,7 +489,6 @@ class _HomeScreenState extends State<HomeScreen> {
           if (picked != null) {
             setState(() {
               selectedDate = picked;
-              isDraftSaved = false;
               _checkDateLock();
             });
           }
@@ -944,7 +945,6 @@ class _HomeScreenState extends State<HomeScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(isLocking ? "تم قفل الوردية بنجاح" : "تم حفظ المسودة بنجاح"),
         backgroundColor: isLocking ? Colors.blueAccent : Colors.green));
-    isDraftSaved = !isLocking;
     _checkDateLock();
   }
 }
