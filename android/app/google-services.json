@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "133722151046",
+    "project_id": "wosool-app-d3f78",
+    "storage_bucket": "wosool-app-d3f78.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:133722151046:android:384e6b49fee4e2f83f5907",
+        "android_client_info": {
+          "package_name": "com.muhamed.wosool"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "133722151046-d0gl4pvbfq680p1d8l5ucpd0snhfdug2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.muhamed.wosool",
+            "certificate_hash": "fb4405007f98b1c3781e404d9ca33133004e2a5f"
+          }
+        },
+        {
+          "client_id": "133722151046-usaht7ur8ai3050gpqrb9ludodbpm19h.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBJu0-pFubrGXhR4BJZdgNPoYQ13n5_J7Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "133722151046-usaht7ur8ai3050gpqrb9ludodbpm19h.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

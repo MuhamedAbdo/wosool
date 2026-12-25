@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart' as intl;
 
@@ -257,38 +257,41 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)
           ],
         ),
-        child: ListTile(
-          title: Text(
-            intl.DateFormat('EEEE, d MMMM', 'ar').format(record.date),
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                  "الحضور الفعلي: ${effectiveCount.toStringAsFixed(1)} عامل | المبلغ: ${dailyTotal.toStringAsFixed(1)} ج.م"),
-              if (record.dailyNote != null)
-                Text("ملاحظة: ${record.dailyNote}",
-                    style: const TextStyle(color: Colors.grey, fontSize: 12)),
-            ],
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.edit_note, color: Colors.blueAccent),
-                onPressed: () async {
-                  await Navigator.pushNamed(context, '/edit',
-                      arguments: record);
-                  setState(() {});
-                },
-              ),
-              IconButton(
-                icon: const Icon(Icons.delete_sweep_outlined,
-                    color: Colors.redAccent),
-                onPressed: () => _confirmDelete(record),
-              ),
-            ],
+        child: Material(
+          color: Colors.transparent,
+          child: ListTile(
+            title: Text(
+              intl.DateFormat('EEEE, d MMMM', 'ar').format(record.date),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                    "الحضور الفعلي: ${effectiveCount.toStringAsFixed(1)} عامل | المبلغ: ${dailyTotal.toStringAsFixed(1)} ج.م"),
+                if (record.dailyNote != null)
+                  Text("ملاحظة: ${record.dailyNote}",
+                      style: const TextStyle(color: Colors.grey, fontSize: 12)),
+              ],
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.edit_note, color: Colors.blueAccent),
+                  onPressed: () async {
+                    await Navigator.pushNamed(context, '/edit',
+                        arguments: record);
+                    setState(() {});
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_sweep_outlined,
+                      color: Colors.redAccent),
+                  onPressed: () => _confirmDelete(record),
+                ),
+              ],
+            ),
           ),
         ),
       ),

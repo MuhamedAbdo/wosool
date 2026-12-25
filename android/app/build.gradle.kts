@@ -3,6 +3,7 @@ plugins {
     id("kotlin-android")
     // هذا السطر ضروري جداً لربط المشروع بـ Flutter
     id("dev.flutter.flutter-gradle-plugin")
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -13,10 +14,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
     }
 
     defaultConfig {
@@ -39,6 +36,12 @@ android {
             // سنستخدم مفاتيح التصحيح (Debug Keys) حالياً ليعمل البناء بدون إنشاء Keystore مخصص
             signingConfig = signingConfigs.getByName("debug")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
     }
 }
 

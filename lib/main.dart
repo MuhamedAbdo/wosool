@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +16,13 @@ import 'providers/theme_provider.dart';
 void main() async {
   // التأكد من تهيئة كل إضافات النظام قبل تشغيل التطبيق
   WidgetsFlutterBinding.ensureInitialized();
+
+  try {
+    await Firebase.initializeApp();
+  } catch (error, stackTrace) {
+    debugPrint('Firebase unavailable; continuing in local-only mode: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
 
   // تهيئة اللغة العربية للتواريخ
   await initializeDateFormatting('ar', null);

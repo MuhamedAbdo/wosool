@@ -1,11 +1,12 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hive/hive.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart' as intl;
 import '../widgets/custom_app_bar.dart';
 import '../providers/theme_provider.dart';
 import '../utils/backup_service.dart';
+import 'account_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -116,81 +117,115 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: TweenAnimationBuilder<double>(
-        duration: const Duration(milliseconds: 600),
-        curve: Curves.easeOutCubic,
-        tween: Tween<double>(begin: 0.0, end: 1.0),
-        builder: (context, value, child) {
-          return Opacity(
-            opacity: value,
-            child: Transform.translate(
-              offset: Offset(0, 20 * (1 - value)),
-              child: child,
-            ),
-          );
-        },
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          child: Column(
-            children: [
-              // --- قسم تأمين البيانات (النسخ والاحتياطي) ---
-            _buildSectionCard(
-              title: "تأمين البيانات",
-              icon: Icons.security,
-              child: Column(
-                children: [
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text("نسخة احتياطية محلياً"),
-                    subtitle: const Text("حفظ ملف البيانات على ذاكرة الهاتف"),
-                    leading: const Icon(Icons.backup, color: Colors.blue),
-                    onTap: () async {
-                      // استدعاء الخدمة المحدثة للنسخ
-                      final res = await BackupService.createBackup();
-                      if (!context.mounted) return;
-                      if (res != null) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text(res),
-                          backgroundColor:
-                              res.contains('✅') ? Colors.green : Colors.red,
-                          duration: const Duration(seconds: 3),
-                        ));
-                        // تحديث الشاشة لإظهار تاريخ النسخ الجديد
-                        setState(() {});
-                      }
-                    },
-                    trailing: _isBoxInitialized && box.get('last_backup_date') != null
-                        ? Text(
-                            "آخر نسخة: ${intl.DateFormat('MM/dd').format(DateTime.parse(box.get('last_backup_date')))}",
-                            style: const TextStyle(fontSize: 12, color: Colors.grey),
-                          )
-                        : null,
-                  ),
-                  const Divider(),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text("استعادة البيانات"),
-                    subtitle: const Text("استرجاع البيانات من ملف سابق"),
-                    leading: const Icon(Icons.restore, color: Colors.orange),
-                    onTap: () async {
-                      bool success = await BackupService.restoreBackup();
-                      if (!context.mounted) return;
-                      if (success) {
-                        _showRestartDialog();
-                      } else {
-                        ScaffoldMessenger.of(context)
-                            .showSnackBar(const SnackBar(
-                          content: Text(
-                              "❌ لم يتم استعادة أي بيانات أو تم إلغاء العملية"),
-                          backgroundColor: Colors.red,
-                        ));
-                      }
-                    },
-                  ),
-                ],
+      body: Directionality(
+        textDirection: TextDirection.rtl,
+        child: TweenAnimationBuilder<double>(
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeOutCubic,
+          tween: Tween<double>(begin: 0.0, end: 1.0),
+          builder: (context, value, child) {
+            return Opacity(
+              opacity: value,
+              child: Transform.translate(
+                offset: Offset(0, 20 * (1 - value)),
+                child: child,
               ),
-            ),
-            const SizedBox(height: 15),
+            );
+          },
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Column(
+              children: [
+                _buildSectionCard(
+                  title: "الحساب والمزامنة",
+                  icon: Icons.cloud_sync,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text("إدارة الحساب"),
+                    subtitle: const Text(
+                      "تسجيل الدخول اختياري، والمزامنة متاحة عند الاتصال بالإنترنت",
+                    ),
+                    leading:
+                        const Icon(Icons.account_circle, color: Colors.blue),
+                    trailing: const Icon(Icons.chevron_left),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AccountScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 15),
+
+                // --- قسم تأمين البيانات (النسخ والاحتياطي) ---
+                _buildSectionCard(
+                  title: "تأمين البيانات",
+                  icon: Icons.security,
+                  child: Column(
+                    children: [
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text("نسخة احتياطية محلياً"),
+                        subtitle:
+                            const Text("حفظ ملف البيانات على ذاكرة الهاتف"),
+                        leading: const Icon(Icons.backup, color: Colors.blue),
+                        onTap: () async {
+                          // استدعاء الخدمة المحدثة للنسخ
+                          final res = await BackupService.createBackup();
+                          if (!context.mounted) return;
+                          if (res != null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(res),
+                                backgroundColor: res.contains('✅')
+                                    ? Colors.green
+                                    : Colors.red,
+                                duration: const Duration(seconds: 3),
+                              ),
+                            );
+                            // تحديث الشاشة لإظهار تاريخ النسخ الجديد
+                            setState(() {});
+                          }
+                        },
+                        trailing: _isBoxInitialized &&
+                                box.get('last_backup_date') != null
+                            ? Text(
+                                "آخر نسخة: ${intl.DateFormat('MM/dd').format(DateTime.parse(box.get('last_backup_date')))}",
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey,
+                                ),
+                              )
+                            : null,
+                      ),
+                      const Divider(),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text("استعادة البيانات"),
+                        subtitle: const Text("استرجاع البيانات من ملف سابق"),
+                        leading:
+                            const Icon(Icons.restore, color: Colors.orange),
+                        onTap: () async {
+                          bool success = await BackupService.restoreBackup();
+                          if (!context.mounted) return;
+                          if (success) {
+                            _showRestartDialog();
+                          } else {
+                            ScaffoldMessenger.of(context)
+                                .showSnackBar(const SnackBar(
+                              content: Text(
+                                  "❌ لم يتم استعادة أي بيانات أو تم إلغاء العملية"),
+                              backgroundColor: Colors.red,
+                            ));
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 15),
 
             // --- قسم المظهر ---
             _buildSectionCard(
@@ -418,6 +453,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -500,7 +536,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           ]),
           const SizedBox(height: 15),
-          child,
+          Material(
+            color: Colors.transparent,
+            child: child,
+          ),
         ],
       ),
     );

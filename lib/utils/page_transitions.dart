@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PageTransitions {
   static Route<T> slideTransition<T>(Widget page, RouteSettings? settings) {
