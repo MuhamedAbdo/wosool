@@ -84,6 +84,25 @@ class _AccountScreenState extends State<AccountScreen> {
               const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _isWorking ? null : _showRestoreConfirmation,
+                  icon: _isWorking
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.cloud_download),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange.shade700,
+                    foregroundColor: Colors.white,
+                  ),
+                  label: const Text("استعادة النسخة الاحتياطية"),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: _isWorking ? null : _signOut,
                   icon: const Icon(Icons.logout),
@@ -244,6 +263,102 @@ class _AccountScreenState extends State<AccountScreen> {
       return "تمت المزامنة — تم استيراد $downloaded يوماً";
     }
     return "البيانات متطابقة ومحدّثة";
+  }
+
+  void _showRestoreConfirmation() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("استعادة النسخة الاحتياطية"),
+        content: const Text(
+          "سيتم تنزيل سجلات الحضور من السحابة وإضافتها إلى جهازك.\n\n"
+          "• الأيام غير الموجودة محلياً: ستُضاف كسجلات جديدة.\n"
+          "• الأيام الموجودة محلياً: سيتم استبدالها بالبيانات السحابية.\n\n"
+          "ننصح بأخذ نسخة احتياطية محلية قبل المتابعة.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("إلغاء"),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _restoreBackup();
+            },
+            child: const Text("استعادة"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _restoreBackup() async {
+    setState(() {
+      _isWorking = true;
+      _statusMessage = null;
+    });
+
+    try {
+      final result = await _syncService.restoreBackup();
+      if (!mounted) return;
+
+      setState(() {
+        _statusMessage = _restoreSummary(result);
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_restoreSummary(result)),
+          backgroundColor: Colors.green.shade700,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } on StateError catch (e) {
+      debugPrint('Restore failed: $e');
+      if (!mounted) return;
+      setState(() {
+        _statusMessage = "لا توجد نسخة احتياطية سحابية لاستعادتها.";
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("لا توجد نسخة احتياطية سحابية لاستعادتها."),
+          backgroundColor: Colors.orange,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (error) {
+      debugPrint('Restore failed: $error');
+      if (!mounted) return;
+      setState(() {
+        _statusMessage = "تعذرت الاستعادة؛ تحقق من الاتصال بالإنترنت.";
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("تعذرت الاستعادة؛ تحقق من الاتصال بالإنترنت."),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isWorking = false);
+    }
+  }
+
+  String _restoreSummary(FirestoreRestoreResult result) {
+    final added = result.addedRecords;
+    final overwritten = result.overwrittenRecords;
+
+    if (added == 0 && overwritten == 0) {
+      return "النسخة السحابية فارغة";
+    }
+    if (added > 0 && overwritten > 0) {
+      return "تمت الاستعادة — أضيف $added يوماً واستُبدل $overwritten يوماً";
+    }
+    if (added > 0) {
+      return "تمت الاستعادة — أضيف $added يوماً من النسخة السحابية";
+    }
+    return "تمت الاستعادة — استُبدلت بيانات $overwritten يوماً";
   }
 
   Future<void> _signOut() async {

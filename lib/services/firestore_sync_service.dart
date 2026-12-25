@@ -15,6 +15,16 @@ class FirestoreSyncResult {
   final int uploadedRecords;
 }
 
+class FirestoreRestoreResult {
+  const FirestoreRestoreResult({
+    required this.addedRecords,
+    required this.overwrittenRecords,
+  });
+
+  final int addedRecords;
+  final int overwrittenRecords;
+}
+
 class FirestoreSyncService {
   Future<FirestoreSyncResult> syncAttendance() async {
     final user = AuthService.currentUser;
@@ -100,5 +110,77 @@ class FirestoreSyncService {
     final month = date.month.toString().padLeft(2, '0');
     final day = date.day.toString().padLeft(2, '0');
     return '${date.year}-$month-$day';
+  }
+
+  /// Restores attendance records from cloud backup.
+  /// - Only downloads records for the current user (users/{uid}/attendance).
+  /// - For dates that exist locally: overwrites local records with cloud data.
+  /// - For dates that don't exist locally: adds them as new records.
+  /// Returns counts of added and overwritten records.
+  Future<FirestoreRestoreResult> restoreBackup() async {
+    final user = AuthService.currentUser;
+    if (user == null) {
+      throw StateError('Sign in before restoring backup.');
+    }
+
+    final box = Hive.box<DailyRecord>('attendance');
+    final collection = FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('attendance');
+
+    final remoteSnapshot = await collection.get();
+
+    if (remoteSnapshot.docs.isEmpty) {
+      debugPrint('Restore: cloud backup is empty');
+      return const FirestoreRestoreResult(
+        addedRecords: 0,
+        overwrittenRecords: 0,
+      );
+    }
+
+    // Build map of local records by date key for efficient lookup
+    final localRecordsByDate = <String, DailyRecord>{};
+    final localKeys = <String>[];
+    for (final record in box.values) {
+      final key = _dateKey(record.date);
+      localRecordsByDate[key] = record;
+      localKeys.add(key);
+    }
+
+    var addedRecords = 0;
+    var overwrittenRecords = 0;
+
+    // Process each remote record
+    for (final document in remoteSnapshot.docs) {
+      final data = document.data();
+      final record = DailyRecord.fromJson(data);
+      final dateKey = _dateKey(record.date);
+
+      if (localRecordsByDate.containsKey(dateKey)) {
+        // Date exists locally - overwrite it
+        final localRecord = localRecordsByDate[dateKey]!;
+        final localIndex = box.values.toList().indexOf(localRecord);
+        if (localIndex >= 0) {
+          await box.putAt(localIndex, record);
+          overwrittenRecords++;
+          debugPrint('Restore: overwrote record for $dateKey');
+        }
+      } else {
+        // Date doesn't exist locally - add it
+        await box.add(record);
+        addedRecords++;
+        debugPrint('Restore: added record for $dateKey');
+      }
+    }
+
+    debugPrint(
+      'Restore completed: added=$addedRecords, overwritten=$overwrittenRecords',
+    );
+
+    return FirestoreRestoreResult(
+      addedRecords: addedRecords,
+      overwrittenRecords: overwrittenRecords,
+    );
   }
 }
